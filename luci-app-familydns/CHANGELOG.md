@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/casonadams/openwrt-packages/compare/luci-app-familydns-v2.2.1...luci-app-familydns-v2.2.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **luci-app-familydns:** resolve never-block domains via unfiltered DoH upstream ([77c14ce](https://github.com/casonadams/openwrt-packages/commit/77c14ce4258f864c68ad9dfbb22a0f28582a3001))
+
 ## [2.2.1](https://github.com/casonadams/openwrt-packages/compare/luci-app-familydns-v2.2.0...luci-app-familydns-v2.2.1) (2026-11-15)
 
 
