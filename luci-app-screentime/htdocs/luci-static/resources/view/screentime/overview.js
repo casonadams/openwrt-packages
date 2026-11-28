@@ -155,12 +155,25 @@ const CompactDayPicker = form.Value.extend({
 	}
 });
 
+// The modal Save swallows parse errors silently, so the reason is shown under the field.
 const DeviceTargets = form.MultiValue.extend({
 	parse: function(section_id) {
 		const chosen = [].concat(this.formvalue(section_id) || []);
-		if (chosen.indexOf('all') >= 0 && chosen.length > 1)
-			return Promise.reject(new TypeError(_('Choose either "All Managed Devices" or specific devices, not both.')));
-		return form.MultiValue.prototype.parse.apply(this, arguments);
+		let error = '';
+		if (this.isActive(section_id) && chosen.length === 0)
+			error = _('Choose "All Managed Devices" or at least one device.');
+		else if (chosen.indexOf('all') >= 0 && chosen.length > 1)
+			error = _('Choose either "All Managed Devices" or specific devices, not both.');
+		const field = this.map.findElement('data-field', this.cbid(section_id));
+		if (field) {
+			let note = field.querySelector('.screentime-error');
+			if (!note) {
+				note = E('div', { 'class': 'screentime-error', 'style': 'color:var(--error-color-high);font-weight:600;margin-top:4px;' });
+				(field.querySelector('.cbi-value-field') || field).appendChild(note);
+			}
+			note.textContent = error;
+		}
+		return error ? Promise.reject(new TypeError(error)) : form.MultiValue.prototype.parse.apply(this, arguments);
 	}
 });
 
@@ -169,6 +182,15 @@ const STATUS_COLORS = {
 	blocked: 'var(--error-color-high)',
 	override: 'var(--warn-color-high)'
 };
+
+const TARGETS_SHOWN = 2;
+
+function badge(text, active) {
+	return E('span', {
+		'class': 'ifacebadge' + (active ? ' ifacebadge-active' : ''),
+		'style': 'display:inline-block;padding:2px 8px;font-size:11px;font-weight:600;white-space:normal;'
+	}, text);
+}
 
 return view.extend({
 	// Stock handleSave stages the changes; only flag blank-row pruning for this save.
@@ -324,13 +346,15 @@ return view.extend({
 		o = s.option(form.DummyValue, '_devices_summary', _('Applies To'));
 		o.modalonly = false;
 		o.textvalue = function(section_id) {
-			const targets = [].concat(uci.get('screentime', section_id, 'devices') || 'all');
-			const all = targets.indexOf('all') >= 0;
-			const count = targets.length;
-			return E('span', {
-				'class': 'ifacebadge' + (all ? '' : ' ifacebadge-active'),
-				'style': 'display:inline-block;padding:2px 8px;font-size:11px;font-weight:600;'
-			}, all ? _('All Devices') : (count === 1 ? _('1 Device') : _('%d Devices').format(count)));
+			const names = {};
+			uci.sections('screentime', 'device').forEach(function(dev) {
+				if (dev.mac && dev.name) names[dev.mac.toLowerCase()] = dev.name;
+			});
+			const targets = fmt.summarizeTargets(uci.get('screentime', section_id, 'devices'), names, TARGETS_SHOWN);
+			if (targets.all) return badge(_('All Devices'), false);
+			const badges = targets.shown.map(function(name) { return badge(name, true); });
+			if (targets.more) badges.push(badge(_('+%d more').format(targets.more), false));
+			return E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:4px;' }, badges);
 		};
 
 		o = s.option(form.Value, 'name', _('Schedule Name'));

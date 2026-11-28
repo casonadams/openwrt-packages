@@ -78,6 +78,23 @@ check('override is annotated', fmt.describeDevice({ allowed: false, reason: 'ove
 	'Blocked until 11:14 AM (override)');
 check('no change scheduled', fmt.describeDevice({ allowed: false, reason: 'schedule', change_at: null }, base, OFFSET),
 	{ allowed: false, text: 'Blocked' });
+const named = Object.assign({}, base, { schedules: [sched({ id: 'eve', name: 'Evening' }), sched({ id: 'anon' })] });
+check('allowed names the schedule that opened it', fmt.describeDevice({ allowed: true, reason: 'schedule', by: 'eve', change_at: NOW + 3600 }, named, OFFSET).text,
+	'Allowed by Evening until 11:14 AM');
+check('an unnamed schedule is not named', fmt.describeDevice({ allowed: true, reason: 'schedule', by: 'anon', change_at: null }, named, OFFSET).text,
+	'Allowed');
+check('a forced override keeps its annotation', fmt.describeDevice({ allowed: false, reason: 'override', by: null, change_at: NOW + 3600 }, named, OFFSET).text,
+	'Blocked until 11:14 AM (override)');
+
+console.log('-> applies to');
+const NAMES = { '00:00:5e:00:53:01': 'TV', '00:00:5e:00:53:02': 'Tablet' };
+check('no targets means everyone', fmt.summarizeTargets(undefined, NAMES, 2), { all: true, shown: [], more: 0 });
+check('all wins', fmt.summarizeTargets(['all'], NAMES, 2).all, true);
+check('targets show device names', fmt.summarizeTargets(['00:00:5e:00:53:01'], NAMES, 2), { all: false, shown: ['TV'], more: 0 });
+check('an unnamed or removed device shows its MAC', fmt.summarizeTargets(['00:00:5E:00:53:09'], NAMES, 2).shown, ['00:00:5e:00:53:09']);
+check('a space-separated option is split like the engine does',
+	fmt.summarizeTargets('00:00:5e:00:53:01 00:00:5e:00:53:02 00:00:5e:00:53:03', NAMES, 2),
+	{ all: false, shown: ['TV', 'Tablet'], more: 1 });
 
 
 console.log('-> validators accept empty input');

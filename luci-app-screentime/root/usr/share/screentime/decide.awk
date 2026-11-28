@@ -48,16 +48,21 @@ function sched_open(s, t) {
 	return sched_at(s, t)
 }
 
-# kind: "sched"/"raw" = schedule key with/without its override,
-#       "dev"/"devraw" = is mac key covered by an open schedule, with/without overrides
-function state_at(kind, key, t,   i, s) {
-	if (kind == "sched") return sched_open(key, t)
-	if (kind == "raw") return sched_at(key, t)
+# First schedule (in config order) that covers mac and is open at t: "dev" with overrides, "devraw" without
+function open_for(kind, mac, t,   i, s) {
 	for (i = 1; i <= ns; i++) {
 		s = SCHED[i]
-		if ((ALLDEV[s] || (s, key) in DEVSET) && (kind == "dev" ? sched_open(s, t) : sched_at(s, t))) return 1
+		if ((ALLDEV[s] || (s, mac) in DEVSET) && (kind == "dev" ? sched_open(s, t) : sched_at(s, t))) return s
 	}
-	return 0
+	return ""
+}
+
+# kind: "sched"/"raw" = schedule key with/without its override,
+#       "dev"/"devraw" = is mac key covered by an open schedule, with/without overrides
+function state_at(kind, key, t) {
+	if (kind == "sched") return sched_open(key, t)
+	if (kind == "raw") return sched_at(key, t)
+	return open_for(kind, key, t) != ""
 }
 
 # State only changes at a window start or end or when an override expires, so test just
@@ -151,15 +156,17 @@ END {
 		d = DEV[i]
 		mac = tolower(opt[d, "mac"])
 		if (opt[d, "enabled"] == "0" || mac !~ /^([0-9a-f][0-9a-f]:){5}[0-9a-f][0-9a-f]$/) continue
+		by = ""
 		if (!enabled) { allowed = 1; reason = "disabled"; chg = -1 }
 		else {
-			allowed = state_at("dev", mac, 0)
+			by = open_for("dev", mac, 0)
+			allowed = (by != "")
 			reason = (allowed == state_at("devraw", mac, 0)) ? "schedule" : "override"
 			chg = secs_to_change("dev", mac)
 		}
 		nout++
 		OMAC[nout] = mac; OALLOW[nout] = allowed; OREASON[nout] = reason
-		OCHG[nout] = chg; ONAME[nout] = opt[d, "name"]
+		OCHG[nout] = chg; ONAME[nout] = opt[d, "name"]; OBY[nout] = by
 	}
 
 	if (fmt == "json") {
@@ -169,8 +176,9 @@ END {
 				(i > 1 ? "," : ""), jesc(SCHED[i]), jesc(opt[SCHED[i], "name"]), (SOPEN[i] ? "true" : "false"), SOVR[i], jtime(SCHG[i])
 		printf "],\"devices\":["
 		for (i = 1; i <= nout; i++)
-			printf "%s{\"mac\":\"%s\",\"name\":\"%s\",\"allowed\":%s,\"reason\":\"%s\",\"change_at\":%s}", \
-				(i > 1 ? "," : ""), OMAC[i], jesc(ONAME[i]), (OALLOW[i] ? "true" : "false"), OREASON[i], jtime(OCHG[i])
+			printf "%s{\"mac\":\"%s\",\"name\":\"%s\",\"allowed\":%s,\"reason\":\"%s\",\"by\":%s,\"change_at\":%s}", \
+				(i > 1 ? "," : ""), OMAC[i], jesc(ONAME[i]), (OALLOW[i] ? "true" : "false"), OREASON[i], \
+				(OBY[i] == "" ? "null" : "\"" jesc(OBY[i]) "\""), jtime(OCHG[i])
 		print "]}"
 	} else {
 		printf "G|%d\n", enabled

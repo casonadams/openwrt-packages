@@ -101,12 +101,24 @@ return baseclass.extend({
 		return { kind: overridden ? 'override' : (schedule.open ? 'allowed' : 'blocked'), text: text, action: action };
 	},
 
-	// Per-device row text: "Allowed until 8:30 PM" / "Blocked until Sat 6:00 PM (override)"
+	// Per-device row text: "Allowed by Evening until 8:30 PM" / "Blocked until Sat 6:00 PM (override)"
 	describeDevice: function(device, state, localOffset) {
 		if (!device) return { allowed: null, text: '–' };
-		const verb = device.allowed ? _('Allowed') : _('Blocked');
-		if (device.change_at == null) return { allowed: device.allowed, text: verb };
-		const text = _('%s until %s').format(verb, this.formatChange(device.change_at, state.now, localOffset));
+		const by = device.by && state.schedules.find(function(s) { return s.id === device.by; });
+		let text = device.allowed ? (by && by.name ? _('Allowed by %s').format(by.name) : _('Allowed')) : _('Blocked');
+		if (device.change_at != null)
+			text = _('%s until %s').format(text, this.formatChange(device.change_at, state.now, localOffset));
 		return { allowed: device.allowed, text: device.reason === 'override' ? text + ' ' + _('(override)') : text };
+	},
+
+	// "Applies To" cell: everyone, or the first `limit` device names plus how many are not shown.
+	summarizeTargets: function(targets, names, limit) {
+		const list = [].concat(targets || 'all').join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+		if (list.indexOf('all') >= 0) return { all: true, shown: [], more: 0 };
+		return {
+			all: false,
+			shown: list.slice(0, limit).map(function(mac) { return names[mac] || mac; }),
+			more: Math.max(0, list.length - limit)
+		};
 	}
 });
