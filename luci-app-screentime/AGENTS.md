@@ -17,7 +17,8 @@ luci-app-screentime/
 ├── version.txt, CHANGELOG.md   # Maintained by release-please
 ├── postinst, prerm             # apk post-install/post-upgrade and pre-deinstall scripts
 ├── README.md, AGENTS.md
-├── tests/                      # run.sh runs everything; see tests/*.sh and test_ui.js
+├── spec/                       # ShellSpec engine specs (spec_helper.sh, *_spec.sh); needs shellspec
+├── tests/                      # run.sh runs everything; see test_integration.sh (docker) and test_ui.js
 ├── htdocs/luci-static/resources/
 │   ├── view/screentime/overview.js   # LuCI view (GridSection + modal)
 │   └── screentime/format.js          # Pure formatting/banner helpers (unit-tested)

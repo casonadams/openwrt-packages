@@ -16,7 +16,7 @@ openwrt-packages/
 ├── release-please-config.json  # One entry per package (separate versions, tags and PRs)
 ├── .release-please-manifest.json
 └── .github/workflows/
-    ├── build.yml               # Lint (ShellCheck, JS/JSON syntax), <package>/tests/run.sh, build
+    ├── build.yml               # Lint (ShellCheck, JS/JSON syntax), install ShellSpec, <package>/tests/run.sh, build
     ├── release.yml             # release-please, then build and upload each released package
     └── pages.yml               # Deploy the apk feed + landing page to GitHub Pages
 ```
@@ -48,7 +48,7 @@ Optional `postinst` / `prerm` files in the package directory become apk post-ins
 
 - Commits: Conventional Commits, scoped by package when useful (`fix(luci-app-screentime): ...`). Only changes inside a package directory affect its release.
 - Shell is POSIX (BusyBox ash) and must pass `shellcheck -x -s sh`.
-- Tests live in `<package>/tests/` with a `run.sh` entry point; CI runs every `luci-app-*/tests/run.sh`.
+- Tests live in `<package>/tests/` with a `run.sh` entry point; CI runs every `luci-app-*/tests/run.sh`. Shell unit tests are [ShellSpec](https://github.com/shellspec/shellspec) specs in `<package>/spec/` (config in `<package>/.shellspec`); CI installs the pinned release 0.28.1, locally put `shellspec` on `PATH` (run with `FORCE_COLOR=0` when node prints colors).
 - Use documentation MAC addresses (`00:00:5e:00:53:xx`) and generic device names in tests and docs.
 
 ## 5. LuCI Form Rules (every `luci-app-*` view)

@@ -28,6 +28,11 @@ jobs:
           git ls-files 'luci-app-*/htdocs/*.js' | xargs -n1 node --check
           git ls-files '*.json' | xargs -n1 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))'
 
+      - name: Install ShellSpec
+        run: |
+          git clone --depth 1 --branch 0.28.1 https://github.com/shellspec/shellspec.git "$RUNNER_TEMP/shellspec"
+          echo "$RUNNER_TEMP/shellspec" >> "$GITHUB_PATH"
+
       - name: Run package tests
         run: |
           for suite in luci-app-*/tests/run.sh; do
