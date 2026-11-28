@@ -537,7 +537,7 @@ return view.extend({
 			o = s.option(form.DynamicList, 'allow', _('Never block'));
 			o.rmempty = true;
 			o.placeholder = 'example.com';
-			o.description = _('Never blocked, including their subdomains. This wins over the list and over Always block.');
+			o.description = _('Never blocked, including their subdomains. This wins over the list and over Always block, and these names skip the profile filters (they are resolved by an unfiltered DNS-over-HTTPS server).');
 			o.validate = function(_section_id, value) {
 				return fmt.checkOptional(value, fmt.validAllowedDomain, _('Expecting a domain name such as example.com'));
 			};

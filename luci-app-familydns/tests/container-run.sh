@@ -3,7 +3,7 @@
 # Upstreams are local dnsmasq instances that answer who.test with a different address each, so the
 # test can tell which upstream a query went to.
 PKG=/pkg
-export STATE_DIR=/etc/familydns DNSDIST_CONF=/etc/dnsdist.conf
+export STATE_DIR=/etc/familydns DNSDIST_CONF=/etc/dnsdist.conf UNFILTERED_UPSTREAM=127.0.0.1:5394
 LAN_IP=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)
 export LAN_IP
 
@@ -22,7 +22,13 @@ load_engine() {
 
 fake_upstream() {
 	dnsmasq --conf-file=/dev/null --port="$1" --listen-address=127.0.0.1 --bind-interfaces --no-resolv --no-hosts \
-		--address="/who.test/$2" --address=/blocked.test/ --address=/ok.blockedad.test/10.0.0.9 --address=/blockme.test/10.0.0.8 --address=/free.test/10.0.0.7 --pid-file="/tmp/dnsmasq-$1.pid"
+		--address="/who.test/$2" --address=/blocked.test/ --address=/blockme.test/10.0.0.8 --address=/free.test/10.0.0.7 --pid-file="/tmp/dnsmasq-$1.pid"
+}
+
+# The unfiltered upstream for Never block domains: the only server that knows ok.blockedad.test.
+fake_unfiltered() {
+	dnsmasq --conf-file=/dev/null --port=5394 --listen-address=127.0.0.1 --bind-interfaces --no-resolv --no-hosts \
+		--address=/ok.blockedad.test/10.0.0.9 --address=/free.test/10.0.0.7 --pid-file=/tmp/dnsmasq-5394.pid
 }
 
 case "$1" in
@@ -61,6 +67,7 @@ EOT
 	fake_upstream 5391 10.0.0.1
 	fake_upstream 5392 10.0.0.2
 	fake_upstream 5393 10.0.0.3
+	fake_unfiltered
 	dnsmasq --conf-file=/dev/null --port=53 --listen-address=127.0.0.1 --bind-interfaces --no-resolv --no-hosts \
 		--address=/router.lan/192.168.1.1 --pid-file=/tmp/dnsmasq-53.pid
 	mkdir -p /etc/ssl/acme

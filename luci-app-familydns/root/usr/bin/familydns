@@ -23,6 +23,8 @@ QLOG_TRIES="${QLOG_TRIES:-5}"
 QLOG_SIZE=500
 STAGES="ddns cert dnsdist firewall lan"
 UPSTREAM_DNS="1.1.1.1"
+UNFILTERED_POOL=unfiltered
+UNFILTERED_UPSTREAM="${UNFILTERED_UPSTREAM:-https://cloudflare-dns.com/dns-query}"
 
 setting() {
 	uci_q get "familydns.settings.$1"
@@ -288,6 +290,12 @@ emit_servers() {
 	done
 }
 
+# finish_pool <pool> <description>: the pool's servers are all emitted; refuse an empty pool, else put one cache in front
+finish_pool() {
+	[ "$POOL_SERVERS" -gt 0 ] || { MSG="$2 has no reachable upstream (check the router's DNS)"; return 1; }
+	printf 'getPool(%s):setCache(newPacketCache(5000, {maxTTL=3600, maxNegativeTTL=300}))\n' "$(lua_str "$1")"
+}
+
 # emit_pool <profile>: the profile's upstreams first (by order), then the fallback servers, behind one cache
 emit_pool() {
 	ups=$(uci_q get "familydns.$1.upstream")
@@ -297,8 +305,7 @@ emit_pool() {
 	emit_servers "$1" 0 $ups || return 1
 	# shellcheck disable=SC2046
 	emit_servers "$1" 100 $(setting fallback) || return 1
-	[ "$POOL_SERVERS" -gt 0 ] || { MSG="profile '$1' has no reachable upstream (check the router's DNS)"; return 1; }
-	printf 'getPool(%s):setCache(newPacketCache(5000, {maxTTL=3600, maxNegativeTTL=300}))\n' "$(lua_str "$1")"
+	finish_pool "$1" "profile '$1'"
 }
 
 # Names that dnsmasq answers (DHCP hosts and reverse lookups) are forwarded to it instead of the profile upstreams.
@@ -481,7 +488,18 @@ local function isBlocked(dq)
   local name = queryName(dq)
   return listed(blocked, name) and not listed(allowed, name)
 end
+local function isAllowed(dq)
+  return listed(allowed, queryName(dq))
+end
 LUA
+}
+
+# The profile upstreams are filtering resolvers (CleanBrowsing answers NXDOMAIN for some names), so
+# Never block domains are resolved by an unfiltered encrypted upstream instead.
+emit_unfiltered_pool() {
+	POOL_SERVERS=0
+	emit_servers "$UNFILTERED_POOL" 0 "$UNFILTERED_UPSTREAM" || return 1
+	finish_pool "$UNFILTERED_POOL" "the Never block pool"
 }
 
 # emit_qlog: keep each sender's last QLOG_SIZE answers in memory; maintenance() (run by dnsdist every second)
@@ -580,6 +598,7 @@ emit_routes() {
 		done
 		emit_block default
 	fi
+	[ "$ALLOW_ON" = 0 ] || printf 'addAction(LuaFFIRule(isAllowed), PoolAction(%s), {name="allowed"})\n' "$(lua_str "$UNFILTERED_POOL")"
 	for sec in $(device_sections); do
 		printf 'addAction(TagRule("who", %s), PoolAction(%s))\n' "$(lua_str "dev:$(uci_q get "familydns.$sec.client_id")")" "$(lua_str "$(uci_q get "familydns.$sec.profile")")"
 	done
@@ -616,8 +635,11 @@ render_dnsdist() {
 	if [ "$BLOCKLIST_FILE_ON" = 1 ] || [ -n "$(custom_domains block)" ]; then
 		BLOCKLIST_ON=1
 	fi
+	ALLOW_ON=0
+	[ -z "$(custom_domains allow)" ] || ALLOW_ON=1
 	emit_ffi
-	[ "$BLOCKLIST_ON" = 0 ] || emit_blocklist
+	[ "$BLOCKLIST_ON" = 0 ] && [ "$ALLOW_ON" = 0 ] || emit_blocklist
+	[ "$ALLOW_ON" = 0 ] || emit_unfiltered_pool || return 1
 	for p in $PROFILES; do emit_pool "$p" || return 1; done
 	emit_routes
 }
