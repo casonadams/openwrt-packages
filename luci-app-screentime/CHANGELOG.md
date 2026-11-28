@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/casonadams/openwrt-packages/compare/luci-app-screentime-v1.4.0...luci-app-screentime-v1.5.0) (2026-11-28)
+
+
+### Features
+
+* **luci-app-screentime:** show target names and the allowing schedule, refuse empty targets ([13aa8b0](https://github.com/casonadams/openwrt-packages/commit/13aa8b04a37f2648aa616c89b88e730e4305e568))
+
 ## [1.4.0](https://github.com/casonadams/openwrt-packages/compare/luci-app-screentime-v1.3.0...luci-app-screentime-v1.4.0) (2026-11-14)
 
 
